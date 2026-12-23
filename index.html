@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14251f">
+<title>حاسبة الذهب</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#101915;--panel:#1a2822;--panel2:#22332b;--text:#f3f6f3;--muted:#a9b8ae;--gold:#e7c66b;--line:#34473c;--green:#b6e3c5}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#17251e,#0e1512 65%);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--text);min-height:100vh}
+main{max-width:520px;margin:auto;padding:24px 16px 40px}
+header{text-align:center;padding:12px 0 22px}header .coin{font-size:38px}h1{font-size:27px;margin:5px 0;color:var(--gold)}header p{margin:0;color:var(--muted);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 8px 25px #0002}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.muted{color:var(--muted);font-size:13px}
+h2{font-size:17px;margin:0 0 14px}.weightline{font-size:15px}.weightline strong{color:var(--gold);font-size:19px}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}
+input{width:100%;border:1px solid var(--line);background:#101a15;color:var(--text);border-radius:12px;padding:14px;font-size:18px;outline:none}
+input:focus{border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:var(--gold);color:#20251d}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.actions{display:flex;gap:9px;margin-top:13px}.actions button{flex:1}
+.result{padding:14px 0;border-bottom:1px solid var(--line)}.result:last-child{border:0}.result strong{font-size:18px}
+.total{background:#23382c;border-color:#496b52;text-align:center;padding:20px}
+.total .amount{font-size:30px;font-weight:800;color:var(--green);margin-top:7px;overflow-wrap:anywhere}
+.hidden{display:none!important}.note{font-size:12px;color:var(--muted);line-height:1.7;text-align:center;margin-top:18px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#e7c66b;color:#20251d;padding:10px 16px;border-radius:12px;display:none;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<header><div class="coin">🪙</div><h1>حاسبة الذهب</h1><p>حساب قيمة عيار 21 وعيار 24</p></header>
+
+<section class="card">
+ <div class="row"><h2>الأوزان المحفوظة</h2><span class="muted">ثابتة حتى تغيّرها</span></div>
+ <div class="grid">
+  <div class="weightline">عيار 24<br><strong id="show24">—</strong> <span class="muted">جرام</span></div>
+  <div class="weightline">عيار 21<br><strong id="show21">—</strong> <span class="muted">جرام</span></div>
+ </div>
+ <div class="actions"><button class="secondary" id="editBtn">تغيير الوزن</button></div>
+ <div id="weightEditor" class="hidden">
+  <div class="grid">
+   <div><label for="weight24">وزن عيار 24 (جرام)</label><input id="weight24" type="number" min="0" step="0.001" inputmode="decimal"></div>
+   <div><label for="weight21">وزن عيار 21 (جرام)</label><input id="weight21" type="number" min="0" step="0.001" inputmode="decimal"></div>
+  </div>
+  <div class="actions"><button class="primary" id="saveWeights">حفظ الأوزان</button><button class="secondary" id="cancelEdit">إلغاء</button></div>
+ </div>
+</section>
+
+<section class="card">
+ <h2>أسعار الجرام اليوم</h2>
+ <div class="grid">
+  <div><label for="price24">سعر عيار 24 (جنيه)</label><input id="price24" type="number" min="0" step="0.01" inputmode="decimal" placeholder="أدخل السعر"></div>
+  <div><label for="price21">سعر عيار 21 (جنيه)</label><input id="price21" type="number" min="0" step="0.01" inputmode="decimal" placeholder="أدخل السعر"></div>
+ </div>
+ <div class="actions"><button class="secondary" id="clearPrices">مسح أسعار اليوم</button></div>
+</section>
+
+<section class="card">
+ <h2>تفاصيل الحساب</h2>
+ <div class="row result"><span class="muted">قيمة عيار 24</span><strong id="value24">—</strong></div>
+ <div class="row result"><span class="muted">قيمة عيار 21</span><strong id="value21">—</strong></div>
+</section>
+<section class="card total">
+ <div class="muted">إجمالي قيمة الذهب</div>
+ <div class="amount" id="total">— جنيه</div>
+</section>
+<p class="note">الأوزان تُحفظ على هذا الجهاز. الأسعار لا تُحفظ، وتبدأ فارغة عند فتح التطبيق. الحساب لا يشمل المصنعية أو أي خصومات.</p>
+</main>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const KEY='goldCalcWeightsV1';
+let weights = null;
+function fmt(n){return Number(n).toLocaleString('ar-EG',{maximumFractionDigits:2});}
+function showToast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200);}
+function renderWeights(){
+ $('show24').textContent=weights?fmt(weights.w24):'لم يُحدد';
+ $('show21').textContent=weights?fmt(weights.w21):'لم يُحدد';
+}
+function calculate(){
+ const p24=parseFloat($('price24').value),p21=parseFloat($('price21').value);
+ const v24=weights && Number.isFinite(p24) && p24>=0 ? weights.w24*p24 : null;
+ const v21=weights && Number.isFinite(p21) && p21>=0 ? weights.w21*p21 : null;
+ $('value24').textContent=v24===null?'—':fmt(v24)+' جنيه';
+ $('value21').textContent=v21===null?'—':fmt(v21)+' جنيه';
+ $('total').textContent=(v24===null&&v21===null)?'أدخل الأسعار':' '+fmt((v24||0)+(v21||0))+' جنيه';
+}
+function openEditor(){
+ $('weight24').value=weights?weights.w24:'';
+ $('weight21').value=weights?weights.w21:'';
+ $('weightEditor').classList.remove('hidden');
+}
+$('editBtn').addEventListener('click',openEditor);
+$('cancelEdit').addEventListener('click',()=>$('weightEditor').classList.add('hidden'));
+$('saveWeights').addEventListener('click',()=>{
+ const a=parseFloat($('weight24').value),b=parseFloat($('weight21').value);
+ if(!Number.isFinite(a)||a<0||!Number.isFinite(b)||b<0){showToast('أدخل وزنين صحيحين');return;}
+ weights={w24:a,w21:b};
+ try{localStorage.setItem(KEY,JSON.stringify(weights));}catch(e){showToast('تعذر حفظ الأوزان في المتصفح');}
+ renderWeights();calculate();$('weightEditor').classList.add('hidden');showToast('تم حفظ الأوزان');
+});
+['price24','price21'].forEach(id=>$(id).addEventListener('input',calculate));
+$('clearPrices').addEventListener('click',()=>{$('price24').value='';$('price21').value='';calculate();});
+try{const saved=localStorage.getItem(KEY);if(saved){const x=JSON.parse(saved);if(Number.isFinite(x.w24)&&Number.isFinite(x.w21))weights=x;}}catch(e){}
+renderWeights();calculate();
+if(!weights)openEditor();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+</script>
+</body></html>

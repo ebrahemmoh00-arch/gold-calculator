@@ -1,0 +1,10 @@
+{
+  "name": "حاسبة الذهب",
+  "short_name": "حاسبة الذهب",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#101915",
+  "theme_color": "#14251f",
+  "lang": "ar",
+  "dir": "rtl"
+}
